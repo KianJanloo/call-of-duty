@@ -1,0 +1,28 @@
+{
+  "name": "call-of-duty-game",
+  "version": "1.0.0",
+  "description": "Call of Duty Game",
+  "main": "index.js",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "start": "vite preview --port 8080"
+  },
+  "keywords": [
+    "game",
+    "call-of-duty"
+  ],
+  "author": "Kian Jnaloo",
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.160.0",
+    "concurrently": "^9.2.1",
+    "http-server": "^14.1.1",
+    "serve": "^14.2.5",
+    "typescript": "^5.3.3",
+    "vite": "^7.2.2"
+  }
+}

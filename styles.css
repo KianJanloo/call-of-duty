@@ -1,0 +1,483 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  overflow: hidden;
+  font-family: "Arial", sans-serif;
+  background: #000;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1001;
+}
+
+/* Assault Rifle Crosshair */
+.crosshair-assault_rifle {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+}
+
+.crosshair-assault_rifle::before,
+.crosshair-assault_rifle::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.crosshair-assault_rifle::before {
+  top: 50%;
+  left: -10px;
+  width: 8px;
+  height: 2px;
+  transform: translateY(-50%);
+}
+
+.crosshair-assault_rifle::after {
+  top: 50%;
+  right: -10px;
+  width: 8px;
+  height: 2px;
+  transform: translateY(-50%);
+}
+
+/* Shotgun Crosshair */
+.crosshair-shotgun {
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgba(255, 200, 0, 0.9);
+  border-radius: 50%;
+}
+
+.crosshair-shotgun::before,
+.crosshair-shotgun::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 200, 0, 0.9);
+  width: 2px;
+  height: 12px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.crosshair-shotgun::after {
+  width: 12px;
+  height: 2px;
+}
+
+/* Sniper Crosshair */
+.crosshair-sniper {
+  width: 40px;
+  height: 40px;
+  border: 2px solid rgba(255, 0, 0, 0.9);
+  border-radius: 50%;
+}
+
+.crosshair-sniper::before,
+.crosshair-sniper::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 0, 0, 0.9);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.crosshair-sniper::before {
+  width: 2px;
+  height: 100%;
+}
+
+.crosshair-sniper::after {
+  width: 100%;
+  height: 2px;
+}
+
+/* SMG Crosshair */
+.crosshair-smg {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(0, 255, 255, 0.9);
+  border-radius: 3px;
+}
+
+.crosshair-smg::before,
+.crosshair-smg::after {
+  content: "";
+  position: absolute;
+  background: rgba(0, 255, 255, 0.9);
+  width: 2px;
+  height: 8px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.crosshair-smg::after {
+  width: 8px;
+  height: 2px;
+}
+
+/* Pistol Crosshair */
+.crosshair-pistol {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+}
+
+.crosshair-pistol::before {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+#scopeOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  z-index: 1500;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at center,
+    transparent 0%,
+    transparent 35%,
+    rgba(0, 0, 0, 0.95) 40%,
+    rgba(0, 0, 0, 0.95) 100%
+  );
+  animation: scopeIn 0.2s ease-out;
+}
+
+@keyframes scopeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+#scopeReticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 300px;
+  height: 300px;
+  border: 3px solid rgba(255, 0, 0, 0.8);
+  border-radius: 50%;
+  box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+}
+
+#scopeReticle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 4px;
+  height: 4px;
+  background: rgba(255, 0, 0, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+}
+
+#scopeReticle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 1px;
+  height: 100%;
+  background: rgba(255, 0, 0, 0.3);
+}
+
+#healthBar {
+  position: absolute;
+  bottom: 30px;
+  left: 30px;
+  width: 200px;
+  height: 20px;
+  background: rgba(0, 0, 0, 0.7);
+  border: 2px solid #fff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+#healthFill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff0000, #ff6600);
+  transition: width 0.3s;
+}
+
+#ammo {
+  position: absolute;
+  bottom: 30px;
+  right: 30px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: bold;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#weaponName {
+  position: absolute;
+  bottom: 70px;
+  right: 30px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: bold;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#weaponSelector {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+
+.weaponSlot {
+  width: 50px;
+  height: 50px;
+  background: rgba(0, 0, 0, 0.7);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.weaponSlot.active {
+  background: rgba(255, 255, 255, 0.3);
+  border-color: #fff;
+  transform: scale(1.1);
+}
+
+#equipment {
+  position: absolute;
+  top: 60px;
+  right: 30px;
+  color: #fff;
+  font-size: 14px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#equipment div {
+  margin-bottom: 5px;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 5px 10px;
+  border-radius: 4px;
+}
+
+#score {
+  position: absolute;
+  top: 30px;
+  left: 30px;
+  color: #fff;
+  font-size: 20px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#levelInfo {
+  position: absolute;
+  top: 60px;
+  left: 30px;
+  color: #fff;
+  font-size: 16px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#waveInfo {
+  position: absolute;
+  top: 90px;
+  left: 30px;
+  color: #fff;
+  font-size: 16px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#timeInfo {
+  position: absolute;
+  top: 120px;
+  left: 30px;
+  color: #fff;
+  font-size: 16px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#pickupHint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin-top: 100px;
+  color: #ffff00;
+  font-size: 24px;
+  font-weight: bold;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.7);
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 2px solid #ffff00;
+  pointer-events: none;
+  z-index: 1002;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+
+#gameOver {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font-size: 48px;
+  text-align: center;
+  display: none;
+}
+
+#instructions {
+  position: absolute;
+  bottom: 30px;
+  right: 30px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.5);
+  padding: 10px;
+  border-radius: 5px;
+}
+
+.menuOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(10px);
+  z-index: 2000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  pointer-events: auto;
+}
+
+#menuContainer {
+  text-align: center;
+  color: #fff;
+}
+
+#gameTitle {
+  font-size: 72px;
+  font-weight: bold;
+  margin-bottom: 20px;
+  text-shadow: 0 0 20px rgba(255, 0, 0, 0.8), 2px 2px 10px rgba(0, 0, 0, 1);
+  background: linear-gradient(45deg, #ff0000, #ff6600, #ffff00);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: glow 2s ease-in-out infinite alternate;
+}
+
+@keyframes glow {
+  from {
+    filter: drop-shadow(0 0 10px rgba(255, 0, 0, 0.5));
+  }
+  to {
+    filter: drop-shadow(0 0 20px rgba(255, 100, 0, 0.8));
+  }
+}
+
+#menuButtons {
+  margin-top: 40px;
+}
+
+.menuButton {
+  background: linear-gradient(135deg, #1e3c72, #2a5298);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+  padding: 15px 40px;
+  font-size: 24px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 15px;
+  border-radius: 8px;
+  transition: all 0.3s;
+  text-transform: uppercase;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  user-select: none;
+}
+
+.menuButton:hover {
+  background: linear-gradient(135deg, #2a5298, #3d6bb3);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.menuButton:active {
+  transform: translateY(0);
+}
+
+#menuSubtitle {
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.7);
+  margin-top: 10px;
+}
+
