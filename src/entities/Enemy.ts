@@ -133,6 +133,18 @@ export class Enemy {
     torso.castShadow = true;
     this.mesh.add(torso);
 
+    if (this.enemyType === EnemyType.NORMAL || this.enemyType === EnemyType.FAST) {
+      const chestGeometry = new THREE.BoxGeometry(0.35, 0.4, 0.25);
+      const chestMaterial = new THREE.MeshStandardMaterial({ 
+        color: bodyColor * 0.7, 
+        roughness: 0.5,
+        metalness: 0.3
+      });
+      const chest = new THREE.Mesh(chestGeometry, chestMaterial);
+      chest.position.set(0, 1.3, 0.15);
+      this.mesh.add(chest);
+    }
+
     const headGeometry = new THREE.SphereGeometry(0.18, 16, 16);
     const headMaterial = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.8 });
     const head = new THREE.Mesh(headGeometry, headMaterial);
@@ -206,10 +218,8 @@ export class Enemy {
     }
 
     if (this.enemyType === EnemyType.BOSS) {
-      // Make boss bigger
       this.mesh.scale.set(1.5, 1.5, 1.5);
       
-      // Add crown/helmet
       const crownGeometry = new THREE.ConeGeometry(0.3, 0.4, 8);
       const crownMaterial = new THREE.MeshStandardMaterial({ 
         color: 0xffd700,
@@ -220,7 +230,6 @@ export class Enemy {
       crown.position.y = 2.2;
       this.mesh.add(crown);
       
-      // Add glowing effect
       const glowGeometry = new THREE.SphereGeometry(0.25, 16, 16);
       const glowMaterial = new THREE.MeshBasicMaterial({
         color: 0xff0000,
@@ -281,16 +290,13 @@ export class Enemy {
   update(deltaTime: number, targetPosition: THREE.Vector3): void {
     if (!this.alive) return;
 
-    // Update ability timer
     this.abilityTimer += deltaTime;
     
-    // Use abilities
     if (this.abilityTimer >= this.abilityCooldown && this.ability !== EnemyAbility.NONE) {
       this.useAbility(targetPosition);
       this.abilityTimer = 0;
     }
 
-    // Regenerate health for boss
     if (this.ability === EnemyAbility.REGENERATE && this.health < this.maxHealth) {
       this.health = Math.min(this.maxHealth, this.health + deltaTime * 5);
     }
@@ -305,7 +311,6 @@ export class Enemy {
     if (distance > this.attackRange) {
       direction.normalize();
       
-      // Charge ability
       let movementSpeed = this.speed;
       let newX: number;
       let newZ: number;
@@ -316,32 +321,62 @@ export class Enemy {
         newZ = this.position.z + this.chargeDirection.z * movementSpeed * deltaTime;
         if (this.checkObstacleCollision(newX, newZ) || distance < 3) {
           this.isCharging = false;
+          movementSpeed = this.speed;
+          const baseMovementDistance = movementSpeed * deltaTime;
+          const movementDistance = Math.max(baseMovementDistance, 0.02);
+          newX = this.position.x + direction.x * movementDistance;
+          newZ = this.position.z + direction.z * movementDistance;
         }
       } else {
         const baseMovementDistance = movementSpeed * deltaTime;
         const movementDistance = Math.max(baseMovementDistance, 0.02);
         newX = this.position.x + direction.x * movementDistance;
         newZ = this.position.z + direction.z * movementDistance;
+      }
 
       if (this.checkObstacleCollision(newX, newZ)) {
         const right = new THREE.Vector3(-direction.z, 0, direction.x);
         const left = new THREE.Vector3(direction.z, 0, -direction.x);
         
         let foundPath = false;
-        const sideDistances = [movementDistance, movementDistance * 1.5, movementDistance * 2];
+        const movementDistance = movementSpeed * deltaTime;
         
-        for (const sideDist of sideDistances) {
-          for (const sideDir of [right, left]) {
-            const sideX = this.position.x + sideDir.x * sideDist;
-            const sideZ = this.position.z + sideDir.z * sideDist;
+        const testAngles = [
+          0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2,
+          Math.PI * 3 / 4, -Math.PI * 3 / 4, Math.PI
+        ];
+        
+        for (const sideDir of [right, left]) {
+          for (let dist = 1; dist <= 3; dist++) {
+            const sideX = this.position.x + sideDir.x * movementDistance * dist;
+            const sideZ = this.position.z + sideDir.z * movementDistance * dist;
             if (!this.checkObstacleCollision(sideX, sideZ)) {
-              newX = sideX;
-              newZ = sideZ;
-              foundPath = true;
-              break;
+              const newDist = new THREE.Vector3(sideX, 0, sideZ).distanceTo(targetPosition);
+              if (newDist < distance) {
+                newX = sideX;
+                newZ = sideZ;
+                foundPath = true;
+                break;
+              }
             }
           }
           if (foundPath) break;
+        }
+        
+        if (!foundPath) {
+          for (const angle of testAngles) {
+            const testX = this.position.x + Math.cos(angle) * movementDistance;
+            const testZ = this.position.z + Math.sin(angle) * movementDistance;
+            if (!this.checkObstacleCollision(testX, testZ)) {
+              const newDist = new THREE.Vector3(testX, 0, testZ).distanceTo(targetPosition);
+              if (newDist < distance * 1.5){
+                newX = testX;
+                newZ = testZ;
+                foundPath = true;
+                break;
+              }
+            }
+          }
         }
         
         if (!foundPath) {
@@ -350,18 +385,6 @@ export class Enemy {
           if (!this.checkObstacleCollision(backX, backZ)) {
             newX = backX;
             newZ = backZ;
-          } else {
-            const angles = [Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, Math.PI * 3 / 4, -Math.PI * 3 / 4];
-            for (const angle of angles) {
-              const testX = this.position.x + Math.cos(angle) * movementDistance;
-              const testZ = this.position.z + Math.sin(angle) * movementDistance;
-              if (!this.checkObstacleCollision(testX, testZ)) {
-                newX = testX;
-                newZ = testZ;
-                foundPath = true;
-                break;
-              }
-            }
           }
         }
       }
@@ -381,6 +404,7 @@ export class Enemy {
               const testX = this.position.x + Math.cos(angle) * dist;
               const testZ = this.position.z + Math.sin(angle) * dist;
               if (!this.checkObstacleCollision(testX, testZ)) {
+                const movementDistance = movementSpeed * deltaTime;
                 newX = this.position.x + Math.cos(angle) * movementDistance;
                 newZ = this.position.z + Math.sin(angle) * movementDistance;
                 this.stuckTime = 0;
@@ -392,6 +416,7 @@ export class Enemy {
           }
         } else {
           const randomAngle = Math.random() * Math.PI * 2;
+          const movementDistance = movementSpeed * deltaTime;
           const smallMove = movementDistance * 0.5;
           const testX = this.position.x + Math.cos(randomAngle) * smallMove;
           const testZ = this.position.z + Math.sin(randomAngle) * smallMove;
@@ -404,10 +429,9 @@ export class Enemy {
         this.stuckTime = 0;
       }
 
-        this.lastMoveDistance = movedDistance;
-        this.position.x = newX;
-        this.position.z = newZ;
-      }
+      this.lastMoveDistance = movedDistance;
+      this.position.x = newX;
+      this.position.z = newZ;
     }
 
     const lookAtTarget = targetPosition.clone();
@@ -427,8 +451,15 @@ export class Enemy {
 
     this.knifeAnimation += deltaTime * 5;
     if (distance <= this.attackRange) {
-      this.knifeMesh.rotation.z = Math.PI / 4 + Math.sin(this.knifeAnimation) * 0.3;
-      this.rightArm.rotation.x = Math.sin(this.knifeAnimation) * 0.5;
+      const attackProgress = Math.min(1, (Date.now() / 1000 - this.lastAttackTime) / 0.3);
+      if (attackProgress < 1) {
+        const swingAmount = Math.sin(attackProgress * Math.PI) * 0.5;
+        this.knifeMesh.rotation.z = Math.PI / 4 + swingAmount;
+        this.rightArm.rotation.x = swingAmount;
+      } else {
+        this.knifeMesh.rotation.z = Math.PI / 4;
+        this.rightArm.rotation.x = 0;
+      }
     } else {
       this.knifeMesh.rotation.z = Math.PI / 4;
       this.rightArm.rotation.x = 0;
@@ -436,13 +467,15 @@ export class Enemy {
   }
 
   takeDamage(amount: number): void {
+    if (!this.alive) return;
     if (this.hasShield) {
-      amount *= 0.3; // Shield reduces damage by 70%
+      amount *= 0.3;
     }
     this.health -= amount;
     if (this.health <= 0) {
       this.alive = false;
       this.mesh.visible = false;
+      this.mesh.position.set(0, -1000, 0);
     }
   }
 
@@ -491,6 +524,10 @@ export class Enemy {
     return this.damage;
   }
 
+  getAttackRange(): number {
+    return this.attackRange;
+  }
+
   setHealthMultiplier(multiplier: number): void {
     this.healthMultiplier = multiplier;
   }
@@ -504,13 +541,19 @@ export class Enemy {
   }
 
   canAttack(): boolean {
+    if (!this.alive) return false;
     const currentTime = Date.now() / 1000;
-    return currentTime - this.lastAttackTime >= this.attackCooldown;
+    const timeSinceLastAttack = currentTime - this.lastAttackTime;
+    return timeSinceLastAttack >= this.attackCooldown;
   }
 
   attack(): void {
-    this.lastAttackTime = Date.now() / 1000;
-    this.knifeAnimation = 0;
+    if (!this.alive) return;
+    const currentTime = Date.now() / 1000;
+    if (currentTime - this.lastAttackTime >= this.attackCooldown) {
+      this.lastAttackTime = currentTime;
+      this.knifeAnimation = 0;
+    }
   }
 
   isAlive(): boolean {

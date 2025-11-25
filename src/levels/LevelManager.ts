@@ -52,7 +52,6 @@ export class LevelManager {
     if (!this.currentConfig) return EnemyType.NORMAL;
     const types = this.currentConfig.enemyTypes;
     
-    // Boss spawns less frequently
     const bossChance = this.currentWave >= this.currentConfig.waveCount - 1 ? 0.15 : 0.05;
     if (Math.random() < bossChance && types.includes(EnemyType.BOSS)) {
       return EnemyType.BOSS;

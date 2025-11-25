@@ -34,6 +34,9 @@ export class Player {
   private jumpBufferMax: number = 0.1;
   private wasGrounded: boolean = true;
   private soundManager?: SoundManager;
+  private footstepTimer: number = 0;
+  private footstepInterval: number = 0.6;
+  private lastFootstepTime: number = 0;
 
   constructor(camera: THREE.PerspectiveCamera, scene: THREE.Scene) {
     this.camera = camera;
@@ -191,7 +194,6 @@ export class Player {
       }
     } else if (type === EquipmentType.SHIELD) {
       if (equipment.use()) {
-        // Shield reduces damage for a period
         if (this.soundManager) {
           this.soundManager.playReloadSound();
         }
@@ -348,6 +350,20 @@ export class Player {
 
         const isMoving = this.velocity.x !== 0 || this.velocity.z !== 0;
         this.weapon.update(deltaTime, isMoving, this.isRunning);
+        
+        if (isMoving && isGrounded) {
+          const currentTime = Date.now() / 1000;
+          const interval = this.isRunning ? this.footstepInterval * 0.4 : this.footstepInterval;
+          
+          if (currentTime - this.lastFootstepTime >= interval) {
+            this.lastFootstepTime = currentTime;
+            if (this.soundManager) {
+              this.soundManager.playFootstepSound();
+            }
+          }
+        } else {
+          this.lastFootstepTime = 0;
+        }
     }
 
   getPosition(): THREE.Vector3 {
@@ -409,5 +425,9 @@ export class Player {
         this.camera.position.set(0, 1.6, 0);
         this.velocity.set(0, 0, 0);
         this.weapon.reset();
+        this.footstepTimer = 0;
+    }
+
+    setMouseSensitivity(sensitivity: number): void {
     }
 }

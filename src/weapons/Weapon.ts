@@ -111,6 +111,19 @@ export class Weapon {
     gun.castShadow = true;
     this.weaponMesh.add(gun);
 
+    const magazineGeometry = new THREE.BoxGeometry(0.15, 0.3, 0.2);
+    const magazine = new THREE.Mesh(magazineGeometry, gunMaterial);
+    magazine.position.set(0.5, -0.6, -0.7);
+    magazine.castShadow = true;
+    this.weaponMesh.add(magazine);
+
+    const triggerGuardGeometry = new THREE.TorusGeometry(0.08, 0.02, 8, 16);
+    const triggerGuard = new THREE.Mesh(triggerGuardGeometry, gunMaterial);
+    triggerGuard.position.set(0.5, -0.55, -0.6);
+    triggerGuard.rotation.x = Math.PI / 2;
+    triggerGuard.castShadow = true;
+    this.weaponMesh.add(triggerGuard);
+
     const barrelLength = this.config.size.z * 0.9;
     const barrel = new THREE.CylinderGeometry(0.06, 0.06, barrelLength, 16);
     const barrelMesh = new THREE.Mesh(barrel, gunMaterial);
@@ -284,11 +297,9 @@ export class Weapon {
   private createMuzzleFlash(): void {
     const flashGroup = new THREE.Group();
     
-    // Get camera direction (where player is looking)
     const direction = new THREE.Vector3();
     this.camera.getWorldDirection(direction);
     
-    // Get right and up vectors for positioning
     const right = new THREE.Vector3();
     right.setFromMatrixColumn(this.camera.matrixWorld, 0);
     right.normalize();
@@ -297,12 +308,11 @@ export class Weapon {
     up.setFromMatrixColumn(this.camera.matrixWorld, 1);
     up.normalize();
     
-    // Calculate muzzle position in front of camera (forward direction)
     const flashPosition = new THREE.Vector3()
       .copy(this.camera.position)
-      .add(direction.multiplyScalar(0.5)) // Forward from camera
-      .add(right.multiplyScalar(0.3)) // To the right
-      .add(up.multiplyScalar(-0.2)); // Slightly down
+      .add(direction.multiplyScalar(0.5))
+      .add(right.multiplyScalar(0.3))
+      .add(up.multiplyScalar(-0.2));
 
     const mainFlash = new THREE.SphereGeometry(0.3, 16, 16);
     const flashMaterial = new THREE.MeshBasicMaterial({
@@ -335,7 +345,6 @@ export class Weapon {
       const angle = (i / 8) * Math.PI * 2;
       const spark = new THREE.Mesh(sparkGeometry, sparkMaterial);
       spark.position.copy(flashPosition);
-      // Sparks fly forward in the shooting direction
       const sparkOffset = direction.clone().multiplyScalar(0.3);
       sparkOffset.add(right.clone().multiplyScalar(Math.cos(angle) * 0.2));
       sparkOffset.add(up.clone().multiplyScalar(Math.sin(angle) * 0.1));
@@ -382,7 +391,6 @@ export class Weapon {
   }
 
   private createBulletTracer(start: THREE.Vector3, direction: THREE.Vector3): void {
-    // Ensure direction is normalized and pointing forward
     const normalizedDirection = direction.clone().normalize();
     const tracerLength = 50;
     const end = start.clone().add(normalizedDirection.multiplyScalar(tracerLength));

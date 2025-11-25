@@ -14,8 +14,9 @@ export class Game {
   private player!: Player;
   private enemies: Enemy[] = [];
   private obstacles: THREE.Mesh[] = [];
-  private grenades: Array<{ position: THREE.Vector3; timer: number; mesh: THREE.Mesh }> = [];
+  private grenades: Array<{ position: THREE.Vector3; timer: number; mesh: THREE.Mesh; velocity: THREE.Vector3 }> = [];
   private pickups: Array<{ position: THREE.Vector3; type: string; mesh: THREE.Mesh; rotation: number }> = [];
+  private particlePools: Map<string, THREE.Mesh[]> = new Map();
   private clock: THREE.Clock;
   private score: number = 0;
   private gameOver: boolean = false;
@@ -27,6 +28,7 @@ export class Game {
   private gameStartTime: number = 0;
   private levelManager: LevelManager;
   private animationManager: AnimationManager;
+  private particlesEnabled: boolean = true;
 
   constructor() {
     this.scene = new THREE.Scene();
@@ -286,6 +288,9 @@ export class Game {
     const resumeButton = document.getElementById("resumeButton");
     const restartButton = document.getElementById("restartButton");
     const mainMenuButton = document.getElementById("mainMenuButton");
+    const retryButton = document.getElementById("retryButton");
+    const nextLevelButton = document.getElementById("nextLevelButton");
+    const mainMenuFromVictory = document.getElementById("mainMenuFromVictory");
     const startMenu = document.getElementById("startMenu");
     const pauseMenu = document.getElementById("pauseMenu");
 
@@ -321,6 +326,101 @@ export class Game {
     if (mainMenuButton) {
       mainMenuButton.addEventListener("click", () => {
         this.showMainMenu();
+      });
+    }
+
+    if (retryButton) {
+      retryButton.addEventListener("click", () => {
+        this.hideGameOver();
+        this.restart();
+        this.startGame(this.levelManager.getCurrentLevel());
+      });
+    }
+
+    if (nextLevelButton) {
+      nextLevelButton.addEventListener("click", () => {
+        const nextLevel = this.levelManager.getNextLevel();
+        if (nextLevel) {
+          this.hideVictory();
+          this.startGame(nextLevel.id);
+        }
+      });
+    }
+
+    if (mainMenuFromVictory) {
+      mainMenuFromVictory.addEventListener("click", () => {
+        this.hideVictory();
+        this.showMainMenu();
+      });
+    }
+
+    const settingsButton = document.getElementById("settingsButton");
+    const backFromSettingsButton = document.getElementById("backFromSettingsButton");
+    const settingsMenu = document.getElementById("settingsMenu");
+    const masterVolumeSlider = document.getElementById("masterVolumeSlider");
+    const sensitivitySlider = document.getElementById("sensitivitySlider");
+    const shadowsToggle = document.getElementById("shadowsToggle");
+    const particlesToggle = document.getElementById("particlesToggle");
+
+    if (settingsButton) {
+      settingsButton.addEventListener("click", () => {
+        if (settingsMenu) {
+          settingsMenu.style.display = "flex";
+        }
+        if (pauseMenu) {
+          pauseMenu.style.display = "none";
+        }
+      });
+    }
+
+    if (backFromSettingsButton) {
+      backFromSettingsButton.addEventListener("click", () => {
+        if (settingsMenu) {
+          settingsMenu.style.display = "none";
+        }
+        if (pauseMenu) {
+          pauseMenu.style.display = "flex";
+        }
+      });
+    }
+
+    if (masterVolumeSlider) {
+      masterVolumeSlider.addEventListener("input", (e) => {
+        const value = (e.target as HTMLInputElement).value;
+        const volumeValue = document.getElementById("masterVolumeValue");
+        if (volumeValue) {
+          volumeValue.textContent = value;
+        }
+        if (this.soundManager) {
+          this.soundManager.setMasterVolume(parseInt(value) / 100);
+        }
+      });
+    }
+
+    if (sensitivitySlider) {
+      sensitivitySlider.addEventListener("input", (e) => {
+        const value = (e.target as HTMLInputElement).value;
+        const sensitivityValue = document.getElementById("sensitivityValue");
+        if (sensitivityValue) {
+          sensitivityValue.textContent = value;
+        }
+        if (this.player) {
+          (this.player as any).setMouseSensitivity(parseInt(value) / 100);
+        }
+      });
+    }
+
+    if (shadowsToggle) {
+      shadowsToggle.addEventListener("change", (e) => {
+        const enabled = (e.target as HTMLInputElement).checked;
+        this.renderer.shadowMap.enabled = enabled;
+      });
+    }
+
+    if (particlesToggle) {
+      particlesToggle.addEventListener("change", (e) => {
+        const enabled = (e.target as HTMLInputElement).checked;
+        (this as any).particlesEnabled = enabled;
       });
     }
 
@@ -431,7 +531,6 @@ export class Game {
         }
       }
       
-      // Manual pickup with E key
       if (e.code === "KeyE" && this.isStarted && !this.isPaused && !this.gameOver) {
         this.tryCollectNearestPickup();
       }
@@ -485,7 +584,6 @@ export class Game {
       weaponNameElement.textContent = weapon.getWeaponName();
     }
 
-    // Update crosshair based on weapon type
     const crosshair = document.getElementById("crosshair");
     if (crosshair) {
       const weaponType = this.player.getCurrentWeaponType();
@@ -555,7 +653,6 @@ export class Game {
     const playerPosition = this.player.getPosition();
     const weapon = this.player.getWeapon();
 
-    // Remove dead enemies
     this.enemies = this.enemies.filter((enemy) => {
       if (!enemy.isAlive()) {
         enemy.remove();
@@ -569,7 +666,6 @@ export class Game {
       const cameraDirection = new THREE.Vector3();
       this.camera.getWorldDirection(cameraDirection);
       
-      // Add spread based on weapon type
       const spread = this.getWeaponSpread(weapon.getWeaponType());
       const spreadX = (Math.random() - 0.5) * spread;
       const spreadY = (Math.random() - 0.5) * spread;
@@ -586,7 +682,6 @@ export class Game {
       
       raycaster.set(this.camera.position, finalDirection);
       
-      // First check enemies directly
       let closestEnemy: Enemy | null = null;
       let closestDistance = weapon.getRange();
       
@@ -605,9 +700,9 @@ export class Game {
         }
       }
       
-      // If we hit an enemy, apply damage
       if (closestEnemy) {
         closestEnemy.takeDamage(weapon.getDamage());
+        this.createBloodEffect(closestEnemy.getPosition());
         if (this.soundManager) {
           this.soundManager.playEnemyHitSound();
         }
@@ -617,7 +712,6 @@ export class Game {
           if (this.soundManager) {
             this.soundManager.playEnemyDeathSound();
           }
-          // Spawn pickup on enemy death
           this.spawnPickup(closestEnemy.getPosition());
         }
       }
@@ -628,16 +722,20 @@ export class Game {
 
       const enemyPosition = enemy.getPosition();
       const distance = playerPosition.distanceTo(enemyPosition);
+      const attackRange = enemy.getAttackRange();
 
-      if (distance < 2.5 && distance > 0.3 && enemy.canAttack()) {
+      if (distance <= attackRange && distance > 0.1 && enemy.canAttack()) {
         const damage = enemy.getDamage();
         this.player.takeDamage(damage);
         enemy.attack();
+        
         if (this.soundManager) {
           this.soundManager.playPlayerHurtSound();
         }
+        
         if (this.player.getHealth() <= 0) {
           this.gameOver = true;
+          this.showGameOver();
           if (this.soundManager) {
             this.soundManager.playGameOverSound();
           }
@@ -655,7 +753,6 @@ export class Game {
       }
     });
     
-    // Clean up dead enemies
     this.enemies = this.enemies.filter((enemy) => {
       if (!enemy.isAlive()) {
         enemy.remove();
@@ -697,7 +794,12 @@ export class Game {
     if (this.levelManager.isLevelComplete(this.score)) {
       const nextLevel = this.levelManager.getNextLevel();
       if (nextLevel) {
-        this.startGame(nextLevel.id);
+        if (this.soundManager) {
+          this.soundManager.playLevelCompleteSound();
+        }
+        this.showVictory();
+      } else {
+        this.showVictory(true);
         if (this.soundManager) {
           this.soundManager.playLevelCompleteSound();
         }
@@ -706,6 +808,7 @@ export class Game {
 
     if (this.levelManager.isTimeUp()) {
       this.gameOver = true;
+      this.showGameOver();
       if (this.soundManager) {
         this.soundManager.playGameOverSound();
       }
@@ -726,6 +829,9 @@ export class Game {
   }
 
   throwGrenade(position: THREE.Vector3): void {
+    const direction = new THREE.Vector3();
+    this.camera.getWorldDirection(direction);
+    
     const grenadeGeometry = new THREE.SphereGeometry(0.1, 8, 8);
     const grenadeMaterial = new THREE.MeshStandardMaterial({ 
       color: 0x444444,
@@ -737,11 +843,15 @@ export class Game {
     grenadeMesh.castShadow = true;
     this.scene.add(grenadeMesh);
 
+    const velocity = direction.clone().multiplyScalar(15);
+    velocity.y += 5; // Upward throw
+
     this.grenades.push({
       position: position.clone(),
       timer: 2.0,
-      mesh: grenadeMesh
-    });
+      mesh: grenadeMesh,
+      velocity: velocity
+    } as any);
   }
 
   private updateGrenades(deltaTime: number): void {
@@ -749,17 +859,23 @@ export class Game {
       const grenade = this.grenades[i];
       grenade.timer -= deltaTime;
 
-      // Animate grenade
-      grenade.mesh.rotation.x += deltaTime * 5;
-      grenade.mesh.rotation.y += deltaTime * 5;
-      grenade.mesh.position.y -= deltaTime * 5; // Gravity
+      grenade.velocity.y -= 20 * deltaTime; 
+      grenade.position.add(grenade.velocity.clone().multiplyScalar(deltaTime));
 
-      if (grenade.mesh.position.y < 0) {
-        grenade.mesh.position.y = 0;
+
+      grenade.mesh.rotation.x += deltaTime * 10;
+      grenade.mesh.rotation.y += deltaTime * 10;
+      grenade.mesh.position.copy(grenade.position);
+
+      if (grenade.position.y < 0.1) {
+        grenade.position.y = 0.1;
+        grenade.velocity.y *= -0.5; 
+        grenade.velocity.x *= 0.8; 
+        grenade.velocity.z *= 0.8;
       }
 
-      if (grenade.timer <= 0) {
-        // Explode
+      if (grenade.timer <= 0 || grenade.position.y < 0) {
+
         this.explodeGrenade(grenade.position);
         this.scene.remove(grenade.mesh);
         grenade.mesh.geometry.dispose();
@@ -773,7 +889,6 @@ export class Game {
     const explosionRadius = 10;
     const explosionDamage = 60;
 
-    // Create explosion effect with multiple layers
     const explosionGeometry = new THREE.SphereGeometry(explosionRadius, 16, 16);
     const explosionMaterial = new THREE.MeshBasicMaterial({
       color: 0xff6600,
@@ -784,7 +899,6 @@ export class Game {
     explosion.position.copy(position);
     this.scene.add(explosion);
 
-    // Outer explosion
     const outerExplosion = new THREE.Mesh(
       new THREE.SphereGeometry(explosionRadius * 1.5, 16, 16),
       new THREE.MeshBasicMaterial({
@@ -796,40 +910,84 @@ export class Game {
     outerExplosion.position.copy(position);
     this.scene.add(outerExplosion);
 
-    // Create particles
-    for (let i = 0; i < 50; i++) {
-      const particleGeometry = new THREE.SphereGeometry(0.15, 4, 4);
-      const colors = [0xffff00, 0xff6600, 0xff0000];
+    const shockwaveGeometry = new THREE.RingGeometry(explosionRadius * 0.5, explosionRadius * 1.2, 32);
+    const shockwaveMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide
+    });
+    const shockwave = new THREE.Mesh(shockwaveGeometry, shockwaveMaterial);
+    shockwave.rotation.x = -Math.PI / 2;
+    shockwave.position.copy(position);
+    shockwave.position.y = 0.1;
+    this.scene.add(shockwave);
+
+    let shockwaveScale = 1;
+    const animateShockwave = () => {
+      shockwaveScale += 0.1;
+      shockwave.scale.set(shockwaveScale, shockwaveScale, 1);
+      (shockwaveMaterial as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 - shockwaveScale * 0.1);
+      if (shockwaveScale < 3) {
+        requestAnimationFrame(animateShockwave);
+      } else {
+        this.scene.remove(shockwave);
+        shockwaveGeometry.dispose();
+        shockwaveMaterial.dispose();
+      }
+    };
+    animateShockwave();
+
+    const particleCount = this.particlesEnabled ? 80 : 20;
+    for (let i = 0; i < particleCount; i++) {
+      const particleGeometry = new THREE.SphereGeometry(0.1 + Math.random() * 0.1, 4, 4);
+      const colors = [0xffff00, 0xff6600, 0xff0000, 0xffffff];
       const particleMaterial = new THREE.MeshBasicMaterial({
         color: colors[Math.floor(Math.random() * colors.length)],
         transparent: true,
         opacity: 0.9
       });
       const particle = new THREE.Mesh(particleGeometry, particleMaterial);
-      const angle = (i / 50) * Math.PI * 2;
+      const angle = (i / particleCount) * Math.PI * 2;
       const distance = Math.random() * explosionRadius * 1.5;
-      particle.position.set(
-        position.x + Math.cos(angle) * distance,
-        position.y + Math.random() * 3,
-        position.z + Math.sin(angle) * distance
+      const velocity = new THREE.Vector3(
+        Math.cos(angle) * (3 + Math.random() * 5),
+        Math.random() * 4 + 2,
+        Math.sin(angle) * (3 + Math.random() * 5)
       );
+      particle.position.set(
+        position.x + Math.cos(angle) * 0.5,
+        position.y,
+        position.z + Math.sin(angle) * 0.5
+      );
+      particle.userData.velocity = velocity;
+      particle.userData.lifetime = 1.0;
       this.scene.add(particle);
 
-      setTimeout(() => {
-        this.scene.remove(particle);
-        particleGeometry.dispose();
-        particleMaterial.dispose();
-      }, 800);
+      let elapsed = 0;
+      const animateParticle = () => {
+        elapsed += 0.016;
+        if (elapsed < 1.0) {
+          const vel = particle.userData.velocity as THREE.Vector3;
+          particle.position.add(vel.clone().multiplyScalar(0.016));
+          vel.y -= 15 * 0.016;
+          (particleMaterial as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - elapsed);
+          requestAnimationFrame(animateParticle);
+        } else {
+          this.scene.remove(particle);
+          particleGeometry.dispose();
+          particleMaterial.dispose();
+        }
+      };
+      animateParticle();
     }
 
-    // Remove outer explosion
     setTimeout(() => {
       this.scene.remove(outerExplosion);
       outerExplosion.geometry.dispose();
       (outerExplosion.material as THREE.Material).dispose();
     }, 200);
 
-    // Damage enemies
     this.enemies.forEach((enemy) => {
       if (!enemy.isAlive()) return;
       const distance = position.distanceTo(enemy.getPosition());
@@ -846,7 +1004,6 @@ export class Game {
       }
     });
 
-    // Damage player if too close
     const playerDistance = position.distanceTo(this.player.getPosition());
     if (playerDistance < explosionRadius) {
       const damage = explosionDamage * 0.5 * (1 - playerDistance / explosionRadius);
@@ -860,7 +1017,6 @@ export class Game {
       this.soundManager.playGrenadeExplodeSound();
     }
 
-    // Remove explosion effect
     setTimeout(() => {
       this.scene.remove(explosion);
       explosionGeometry.dispose();
@@ -949,16 +1105,13 @@ export class Game {
       pickup.mesh.rotation.y = pickup.rotation;
       pickup.mesh.position.y = 0.5 + Math.sin(pickup.rotation * 2) * 0.1;
       
-      // Check distance to playe
       const distance = playerPosition.distanceTo(pickup.position);
       
-      // Track nearest pickup for manual collection
       if (distance < minDistance) {
         minDistance = distance;
         nearestPickup = { pickup: pickup, distance: distance };
       }
       
-      // Auto-collect if very close (2.5 units)
       if (distance < 2.5) {
         this.collectPickup(pickup);
         this.scene.remove(pickup.mesh);
@@ -966,7 +1119,6 @@ export class Game {
         (pickup.mesh.material as THREE.Material).dispose();
         this.pickups.splice(i, 1);
       } else if (distance < 5) {
-        // Make pickup glow when nearby
         const material = pickup.mesh.material as THREE.MeshStandardMaterial;
         const glowIntensity = 0.3 + (1 - distance / 5) * 0.4;
         material.emissiveIntensity = glowIntensity;
@@ -974,7 +1126,6 @@ export class Game {
       }
     }
     
-    // Update pickup hint in HUD
     const pickupHint = document.getElementById("pickupHint");
     if (pickupHint && nearestPickup && nearestPickup.distance < 5) {
       const pickupName = this.getPickupName(nearestPickup.pickup.type);
@@ -1073,5 +1224,119 @@ export class Game {
 
     this.player.reset();
     this.setupEnemies();
+    this.hideGameOver();
+    this.hideVictory();
+  }
+
+  private showGameOver(): void {
+    const gameOverElement = document.getElementById("gameOver");
+    const finalScoreElement = document.getElementById("finalScore");
+    if (gameOverElement) {
+      gameOverElement.style.display = "block";
+    }
+    if (finalScoreElement) {
+      finalScoreElement.textContent = `Final Score: ${this.score}`;
+    }
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+  }
+
+  private hideGameOver(): void {
+    const gameOverElement = document.getElementById("gameOver");
+    if (gameOverElement) {
+      gameOverElement.style.display = "none";
+    }
+  }
+
+  private showVictory(allLevelsComplete: boolean = false): void {
+    const victoryElement = document.getElementById("victory");
+    const victoryScoreElement = document.getElementById("victoryScore");
+    const nextLevelButton = document.getElementById("nextLevelButton");
+    
+    if (victoryElement) {
+      victoryElement.style.display = "block";
+    }
+    if (victoryScoreElement) {
+      victoryScoreElement.textContent = `Final Score: ${this.score}`;
+    }
+    if (nextLevelButton) {
+      nextLevelButton.style.display = allLevelsComplete ? "none" : "inline-block";
+    }
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+  }
+
+  private hideVictory(): void {
+    const victoryElement = document.getElementById("victory");
+    if (victoryElement) {
+      victoryElement.style.display = "none";
+    }
+  }
+
+  private createBloodEffect(position: THREE.Vector3): void {
+    if (!this.particlesEnabled) return;
+    const particleCount = 15;
+    const particles: THREE.Mesh[] = [];
+    
+    const poolKey = "blood";
+    if (!this.particlePools.has(poolKey)) {
+      this.particlePools.set(poolKey, []);
+    }
+
+    for (let i = 0; i < particleCount; i++) {
+      const particleGeometry = new THREE.SphereGeometry(0.05, 4, 4);
+      const particleMaterial = new THREE.MeshBasicMaterial({
+        color: 0x8b0000,
+        transparent: true,
+        opacity: 0.9
+      });
+      const particle = new THREE.Mesh(particleGeometry, particleMaterial);
+      
+      const angle = (i / particleCount) * Math.PI * 2;
+      const speed = 2 + Math.random() * 3;
+      const velocity = new THREE.Vector3(
+        Math.cos(angle) * speed,
+        Math.random() * 2 + 1,
+        Math.sin(angle) * speed
+      );
+      
+      particle.position.copy(position);
+      particle.position.y += 1;
+      particle.userData.velocity = velocity;
+      particle.userData.lifetime = 0.5;
+      particle.userData.maxLifetime = 0.5;
+      
+      this.scene.add(particle);
+      particles.push(particle);
+    }
+
+    const animateParticles = () => {
+      let allDead = true;
+      particles.forEach((particle) => {
+        if (particle.userData.lifetime > 0) {
+          allDead = false;
+          particle.userData.lifetime -= 0.016;
+          const velocity = particle.userData.velocity as THREE.Vector3;
+          particle.position.add(velocity.clone().multiplyScalar(0.016));
+          velocity.y -= 20 * 0.016; // Gravity
+          (particle.material as THREE.MeshBasicMaterial).opacity = 
+            particle.userData.lifetime / particle.userData.maxLifetime;
+        }
+      });
+
+      if (!allDead) {
+        requestAnimationFrame(animateParticles);
+      } else {
+        particles.forEach((particle) => {
+          this.scene.remove(particle);
+          particle.geometry.dispose();
+          (particle.material as THREE.Material).dispose();
+        });
+      }
+    };
+    
+    animateParticles();
   }
 }

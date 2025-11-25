@@ -501,7 +501,7 @@ export class SoundManager {
   }
 
   playFootstepSound(): void {
-    this.playSound(SoundType.FOOTSTEP, undefined, 0.3);
+    this.playSound(SoundType.FOOTSTEP, undefined, 0.2);
   }
 
   playJumpSound(): void {

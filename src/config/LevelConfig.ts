@@ -83,6 +83,36 @@ export const LEVEL_CONFIGS: LevelConfig[] = [
     waveCount: 10,
     timeLimit: 1200,
     requiredScore: 5000
+  },
+  {
+    id: 5,
+    name: "Desert Storm",
+    difficulty: Difficulty.HARD,
+    enemyCount: 20,
+    enemySpawnInterval: 2,
+    enemyTypes: [EnemyType.FAST, EnemyType.TANK, EnemyType.STEALTH],
+    enemyHealthMultiplier: 1.5,
+    enemySpeedMultiplier: 1.3,
+    enemyDamageMultiplier: 1.5,
+    maxEnemies: 25,
+    waveCount: 8,
+    timeLimit: 1000,
+    requiredScore: 4000
+  },
+  {
+    id: 6,
+    name: "Final Stand",
+    difficulty: Difficulty.HARDCORE,
+    enemyCount: 30,
+    enemySpawnInterval: 0.8,
+    enemyTypes: [EnemyType.NORMAL, EnemyType.FAST, EnemyType.TANK, EnemyType.STEALTH, EnemyType.BOSS],
+    enemyHealthMultiplier: 2.0,
+    enemySpeedMultiplier: 1.6,
+    enemyDamageMultiplier: 2.0,
+    maxEnemies: 35,
+    waveCount: 12,
+    timeLimit: 1500,
+    requiredScore: 8000
   }
 ];
 
